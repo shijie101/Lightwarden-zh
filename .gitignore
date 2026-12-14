@@ -1,0 +1,11 @@
+# 构建产物
+out/
+out-zh/
+stage/
+work/
+*.zip
+# 临时
+.tmp/
+obj/
+bin/
+__pycache__/

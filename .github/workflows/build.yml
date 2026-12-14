@@ -1,0 +1,182 @@
+name: build-zh
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "强制重建（即使上游版本没变）"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - "i18n/**"
+      - ".github/workflows/build.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-zh
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 查询上游版本
+        id: up
+        shell: pwsh
+        run: |
+          $hh = @{ 'User-Agent' = 'lightwarden-zh-ci'; 'Accept' = 'application/vnd.github+json' }
+          $rel = Invoke-RestMethod -Headers $hh -Uri 'https://api.github.com/repos/hbyunjoe/FFXIV-Lightwarden/releases/latest'
+          $tag = $rel.tag_name
+          $ver = $tag -replace '^v', ''
+          $old = if (Test-Path upstream-version.txt) { (Get-Content upstream-version.txt -Raw).Trim() } else { '' }
+          # 用已提交的 blob 列表算指针，与检出时的换行符设置无关
+          $lines = git ls-files -s i18n
+          $sha = [System.Security.Cryptography.SHA256]::Create()
+          $i18nHash = [System.BitConverter]::ToString($sha.ComputeHash(
+            [System.Text.Encoding]::UTF8.GetBytes(($lines -join "`n")))).Replace('-', '').ToLower()
+          $oldHash = if (Test-Path build-hash.txt) { (Get-Content build-hash.txt -Raw).Trim() } else { '' }
+          $hashChanged = $oldHash -ne $i18nHash
+          $need = ($old -ne $ver) -or $hashChanged -or ('${{ inputs.force }}' -eq 'true')
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "ver=$ver" >> $env:GITHUB_OUTPUT
+          "zmver=$ver.1" >> $env:GITHUB_OUTPUT
+          "i18nhash=$i18nHash" >> $env:GITHUB_OUTPUT
+          "need=$($need.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          Write-Host "上游=$ver 本地=$old i18n 有变动=$hashChanged 需要重建=$need"
+
+      - name: 下载上游源码
+        if: steps.up.outputs.need == 'true'
+        shell: pwsh
+        run: |
+          # 用作者发布在 release 里的插件源码包；GitHub tag 归档可能缺文件（1.208.3 的 tag 就少了更新后的 AtmosBridge.cs）
+          $hh = @{ 'User-Agent' = 'lightwarden-zh-ci'; 'Accept' = 'application/vnd.github+json' }
+          $rel = Invoke-RestMethod -Headers $hh -Uri "https://api.github.com/repos/hbyunjoe/FFXIV-Lightwarden/releases/tags/${{ steps.up.outputs.tag }}"
+          $asset = $rel.assets | Where-Object { $_.name -like '*plugin-source*.zip' } | Select-Object -First 1
+          if (-not $asset) { throw "上游 ${{ steps.up.outputs.tag }} 的发布里没有 plugin-source 源码包" }
+          Write-Host "源码包：$($asset.name)"
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile upstream-src.zip
+          Expand-Archive upstream-src.zip -DestinationPath work
+          $root = (Resolve-Path work).Path
+          $src = (Resolve-Path 'work\plugin').Path
+          Write-Host "源码：$src"
+          "LW_SRC=$src" >> $env:GITHUB_ENV
+          "LW_ROOT=$root" >> $env:GITHUB_ENV
+          "LW_VER=${{ steps.up.outputs.ver }}" >> $env:GITHUB_ENV
+
+      - uses: actions/setup-dotnet@v4
+        if: steps.up.outputs.need == 'true'
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: 打汉化补丁
+        if: steps.up.outputs.need == 'true'
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
+        run: python i18n/apply_patch.py
+
+      - name: 检查未翻译文案
+        if: steps.up.outputs.need == 'true'
+        continue-on-error: true
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
+        run: python i18n/check_missing.py
+
+      - name: 编译
+        if: steps.up.outputs.need == 'true'
+        shell: pwsh
+        run: |
+          $libs = (Resolve-Path libs/dalamud).Path
+          Write-Host "DalamudLibPath=$libs"
+          dotnet build "$env:LW_SRC\Lightwarden.csproj" -c Release `
+            -p:DalamudLibPath="$libs" `
+            -p:Version="$env:LW_VER.1" `
+            -o out
+          if ($LASTEXITCODE -ne 0) { throw "编译失败" }
+
+      - name: 打包
+        if: steps.up.outputs.need == 'true'
+        shell: pwsh
+        run: |
+          $ver = "$env:LW_VER.1"
+          Remove-Item stage, src-stage -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force stage, src-stage | Out-Null
+          Copy-Item out\Lightwarden.dll stage\
+          Copy-Item i18n\Language.zh-CN.json stage\
+          $man = Get-Content out\Lightwarden.json -Raw | ConvertFrom-Json
+          $man.AssemblyVersion = $ver
+          $man | ConvertTo-Json -Depth 8 | Set-Content stage\Lightwarden.json -Encoding utf8NoBOM
+          [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path stage).Path, (Join-Path $PWD 'Lightwarden-zh.zip'))
+
+          Copy-Item "$env:LW_ROOT\plugin" src-stage\plugin -Recurse
+          Copy-Item "$env:LW_ROOT\LICENSE.md" src-stage\
+          @"
+          Lightwarden 简体中文版 —— 本次构建所用的补丁后源码（AGPL-3.0 相应源码）
+          上游：https://github.com/hbyunjoe/FFXIV-Lightwarden  tag v$env:LW_VER
+          补丁：https://github.com/${{ github.repository }}/tree/main/i18n
+          只含插件源码 plugin/，不含 ReShade 附加组件与图片资源。
+          "@ | Set-Content src-stage\SOURCE-NOTE.txt -Encoding utf8NoBOM
+          [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path src-stage).Path, (Join-Path $PWD 'source-zh.zip'))
+          Write-Host "插件包 $((Get-Item Lightwarden-zh.zip).Length) B / 源码包 $((Get-Item source-zh.zip).Length) B"
+
+      - name: 发布
+        if: steps.up.outputs.need == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ver = "$env:LW_VER.1"
+          $body = "基于上游 v$env:LW_VER 的简体中文构建。`n`n- 汉化：只改 UI 文本，不改任何功能`n- 本包不含 ReShade add-on（版权归原作者，需另行安装）`n- 附 source-zh.zip 为本次构建的完整补丁源码（AGPL-3.0 相应源码）"
+          gh release view "v$ver" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload "v$ver" Lightwarden-zh.zip source-zh.zip --clobber
+          } else {
+            gh release create "v$ver" Lightwarden-zh.zip source-zh.zip --title "v$ver（汉化）" --notes $body
+          }
+          if ($LASTEXITCODE -ne 0) { throw "发布失败" }
+
+      - name: 更新订阅清单
+        if: steps.up.outputs.need == 'true'
+        shell: pwsh
+        run: |
+          $ver = "$env:LW_VER.1"
+          $repo = @(@{
+            Author            = "shijie101 (汉化) / hbyunjoe (原作者)"
+            Name              = "Lightwarden-zh"
+            InternalName      = "Lightwarden"
+            AssemblyVersion   = $ver
+            TestingAssemblyVersion = $ver
+            Punchline         = "Command the light: focus, sun and shadow. (简体中文)"
+            Description       = "打光、景深、体积光与光影预设，界面已汉化。汉化版基于上游 v$env:LW_VER，自动跟随上游更新。"
+            RepoUrl           = "https://github.com/${{ github.repository }}"
+            Tags              = @("camera","dof","lighting","shadows")
+            CategoryTags      = @("Other")
+            ApplicableVersion = "any"
+            DalamudApiLevel   = 15
+            LoadRequiredState = 0
+            LoadSync          = $false
+            AcceptsFeedback   = $false
+            DownloadLinkInstall = "https://github.com/${{ github.repository }}/releases/download/v$ver/Lightwarden-zh.zip"
+            DownloadLinkUpdate  = "https://github.com/${{ github.repository }}/releases/download/v$ver/Lightwarden-zh.zip"
+            DownloadLinkTesting = "https://github.com/${{ github.repository }}/releases/download/v$ver/Lightwarden-zh.zip"
+            LastUpdate        = [int][double]::Parse((Get-Date -UFormat %s))
+          })
+          $repo | ConvertTo-Json -Depth 8 -AsArray | Set-Content repo.json -Encoding utf8NoBOM
+          Set-Content upstream-version.txt $env:LW_VER -NoNewline -Encoding utf8NoBOM
+          Set-Content build-hash.txt '${{ steps.up.outputs.i18nhash }}' -NoNewline -Encoding utf8NoBOM
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          $toAdd = @('repo.json', 'upstream-version.txt', 'build-hash.txt')
+          if (Test-Path pending.txt) { $toAdd += 'pending.txt' }
+          git add $toAdd
+          git commit -m "build: 上游 v$env:LW_VER 的汉化版 v$ver"
+          git push
