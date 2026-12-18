@@ -120,13 +120,18 @@ jobs:
           Copy-Item out\Lightwarden.dll stage\
           Copy-Item i18n\Language.zh-CN.json stage\
           $man = Get-Content out\Lightwarden.json -Raw | ConvertFrom-Json
-          $man.AssemblyVersion = $ver
-          $man.TestingAssemblyVersion = $ver
-          $man.Name = "Lightwarden-zh"
-          $man.Author = "shijie101 (汉化) / hbyunjoe (原作者)"
-          $man.Punchline = "光影、景深、反射与过场对焦 —— Lightwarden 简体中文汉化版"
-          $man.Description = "打光、景深、体积光与光影预设，界面已汉化。基于上游 v$env:LW_VER，自动跟随上游更新；需另行安装上游 ReShade 附加组件。"
-          $man.RepoUrl = "https://github.com/${{ github.repository }}"
+          $manFields = @{
+            AssemblyVersion        = $ver
+            TestingAssemblyVersion = $ver
+            Name                   = "Lightwarden-zh"
+            Author                 = "shijie101 (汉化) / hbyunjoe (原作者)"
+            Punchline              = "光影、景深、反射与过场对焦 —— Lightwarden 简体中文汉化版"
+            Description            = "打光、景深、体积光与光影预设，界面已汉化。基于上游 v$env:LW_VER，自动跟随上游更新；需另行安装上游 ReShade 附加组件。"
+            RepoUrl                = "https://github.com/${{ github.repository }}"
+          }
+          foreach ($k in $manFields.Keys) {
+            $man | Add-Member -NotePropertyName $k -NotePropertyValue $manFields[$k] -Force
+          }
           $man | ConvertTo-Json -Depth 8 | Set-Content stage\Lightwarden.json -Encoding utf8NoBOM
           [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path stage).Path, (Join-Path $PWD 'Lightwarden-zh.zip'))
 
