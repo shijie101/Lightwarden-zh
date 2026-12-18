@@ -1,30 +1,30 @@
 [
   {
-    "DownloadLinkInstall": "https://github.com/shijie101/Lightwarden-zh/releases/download/v1.208.5.1/Lightwarden-zh.zip",
     "AssemblyVersion": "1.208.5.1",
-    "AcceptsFeedback": false,
-    "Description": "打光、景深、体积光与光影预设，界面已汉化。汉化版基于上游 v1.208.5，自动跟随上游更新。",
-    "LastUpdate": 1797571799,
-    "ApplicableVersion": "any",
-    "Punchline": "Command the light: focus, sun and shadow. (简体中文)",
-    "LoadSync": false,
     "TestingAssemblyVersion": "1.208.5.1",
-    "DownloadLinkUpdate": "https://github.com/shijie101/Lightwarden-zh/releases/download/v1.208.5.1/Lightwarden-zh.zip",
-    "Name": "Lightwarden-zh",
-    "RepoUrl": "https://github.com/shijie101/Lightwarden-zh",
+    "Punchline": "Command the light: focus, sun and shadow. (简体中文)",
+    "Description": "打光、景深、体积光与光影预设，界面已汉化。汉化版基于上游 v1.208.5，自动跟随上游更新。",
     "LoadRequiredState": 0,
-    "DalamudApiLevel": 15,
-    "Author": "shijie101 (汉化) / hbyunjoe (原作者)",
+    "RepoUrl": "https://github.com/shijie101/Lightwarden-zh",
+    "InternalName": "Lightwarden",
+    "DownloadLinkTesting": "https://github.com/shijie101/Lightwarden-zh/releases/download/v1.208.5.1/Lightwarden-zh.zip",
     "CategoryTags": [
       "Other"
     ],
-    "DownloadLinkTesting": "https://github.com/shijie101/Lightwarden-zh/releases/download/v1.208.5.1/Lightwarden-zh.zip",
+    "Name": "Lightwarden-zh",
+    "DalamudApiLevel": 15,
+    "DownloadLinkInstall": "https://github.com/shijie101/Lightwarden-zh/releases/download/v1.208.5.1/Lightwarden-zh.zip",
+    "LoadSync": false,
+    "LastUpdate": 1797603228,
+    "Author": "shijie101 (汉化) / hbyunjoe (原作者)",
+    "AcceptsFeedback": false,
     "Tags": [
       "camera",
       "dof",
       "lighting",
       "shadows"
     ],
-    "InternalName": "Lightwarden"
+    "DownloadLinkUpdate": "https://github.com/shijie101/Lightwarden-zh/releases/download/v1.208.5.1/Lightwarden-zh.zip",
+    "ApplicableVersion": "any"
   }
 ]
