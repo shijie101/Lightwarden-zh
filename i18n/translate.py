@@ -12,7 +12,7 @@ only costs the sentences that are new.
   python translate.py --retry         # only entries marked as failed
 """
 import ipaddress, json, os, re, sys, threading, time, urllib.error, urllib.parse, urllib.request
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 BASE = os.environ.get("LW_LLM", "").rstrip("/")
 KEY = os.environ.get("LW_LLM_KEY", "")
@@ -29,6 +29,7 @@ OUT = os.path.join(HERE, "Language.zh-CN.json")
 BATCH = int(os.environ.get("LW_BATCH", "15"))
 WORKERS = int(os.environ.get("LW_WORKERS", "4"))
 MAXTOK = int(os.environ.get("LW_MAXTOK", "1500"))
+MAXCHARS = int(os.environ.get("LW_MAXCHARS", "2400"))
 
 GLOSSARY = (
     "shadow map=阴影贴图; cascaded shadow map=级联阴影贴图; fog=雾; mist=薄雾; lamp=灯; "
@@ -55,11 +56,29 @@ SYSTEM = (
     "5. 术语统一：" + GLOSSARY + "。\n"
     "6. 保留句末标点风格；原文没有句号就不要加句号。\n"
     "7. 如果文本本身是纯符号、纯数字、或已经不该翻译的专名，原样返回。\n"
-    "8. 不要扩写、不要解释、不要加引号，不要出现英文原句。"
+    "8. 不要扩写、不要解释、不要加引号，不要出现英文原句。\n"
+    "9. 较长的说明段要完整译出，不漏句、不截断；原文有换行时按相同位置分段，不要合并成一行。"
+)
+
+PLAIN_SYS = (
+    "你是《最终幻想14》(FFXIV) 插件 Lightwarden 的界面中文本地化译者。"
+    "把用户给的英文文本译成简体中文。规则：只输出译文本身，不加引号、方括号、JSON 或任何说明；"
+    "占位符 {0} {1} {2} 与形如 {0:0.00} 的格式原样保留；原文有换行时按相同位置分段；"
+    "这些专名保持英文：" + KEEP + "。术语统一：" + GLOSSARY + "。"
 )
 
 
-def chat(system, user, max_tokens=MAXTOK, temperature=0.0, retries=4):
+def clean_plain(text):
+    t = (text or "").strip()
+    t = re.sub(r"^```(?:zh|text)?\s*|\s*```$", "", t)
+    if re.fullmatch(r"<think>.*?</think>.*", t, flags=re.S):
+        t = t.split("</think>", 1)[1].strip()
+    if len(t) >= 2 and t[0] == t[-1] and t[0] in "\"'“”「」":
+        t = t[1:-1].strip()
+    return t
+
+
+def chat(system, user, max_tokens=MAXTOK, temperature=0.0, retries=4, timeout=240):
     body = {"model": MODEL, "messages": [{"role": "system", "content": system},
                                          {"role": "user", "content": user}],
             "temperature": temperature, "max_tokens": max_tokens, "stream": False}
@@ -74,7 +93,7 @@ def chat(system, user, max_tokens=MAXTOK, temperature=0.0, retries=4):
     for attempt in range(retries):
         try:
             req = urllib.request.Request(BASE + "/v1/chat/completions", data=data, headers=headers)
-            with urllib.request.urlopen(req, timeout=600) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 d = json.loads(r.read())
             return d["choices"][0]["message"]["content"]
         except urllib.error.HTTPError as ex:
@@ -139,12 +158,18 @@ kept = []
 total = 0
 
 
+def _cap(items):
+    """Output budget for a batch: Chinese takes about 1.4 tokens per character."""
+    chars = sum(len(en) for _, en in items)
+    return min(MAXTOK, max(256, int(chars * 1.9) + 200))
+
+
 def work(batch):
     """batch: list of (index, english)."""
     payload = json.dumps([en for _, en in batch], ensure_ascii=False, indent=1)
     out = {}
     try:
-        text = chat(SYSTEM, payload)
+        text = chat(SYSTEM, payload, max_tokens=_cap(batch))
         got = parse_array(text)
     except Exception as ex:
         got = None
@@ -152,15 +177,28 @@ def work(batch):
         # one by one: cheaper than losing the batch
         for idx, en in batch:
             try:
-                one = parse_array(chat(SYSTEM, json.dumps([en], ensure_ascii=False)))
-                if one and len(one) == 1 and not bad(en, one[0]):
-                    out[idx] = one[0]
-                elif one and bad(en, one[0]) == "keep":
-                    kept.append(idx)
-                else:
-                    failed[idx] = bad(en, one[0]) if one else "parse"
-            except Exception as ex:
-                failed[idx] = "request"
+                one = parse_array(chat(SYSTEM, json.dumps([en], ensure_ascii=False),
+                                       max_tokens=_cap([(idx, en)]), retries=2))
+            except Exception:
+                one = None
+            if one and len(one) == 1 and not bad(en, one[0]):
+                out[idx] = one[0]
+                continue
+            if one and bad(en, one[0]) == "keep":
+                kept.append(idx)
+                continue
+            # JSON reply failed (often quotes inside tooltip prose): ask for plain text
+            try:
+                zh = clean_plain(chat(PLAIN_SYS, en, max_tokens=_cap([(idx, en)]), retries=2))
+            except Exception:
+                zh = ""
+            why = bad(en, zh) if zh else "parse"
+            if zh and not why:
+                out[idx] = zh
+            elif why == "keep":
+                kept.append(idx)
+            else:
+                failed[idx] = "parse" if not zh else why
         return out
     for (idx, en), zh in zip(batch, got):
         why = bad(en, zh)
@@ -193,13 +231,15 @@ def main():
         prev_failed = json.load(open(fp, encoding="utf-8"))
     kp = os.path.join(HERE, "keep.json")
     keep_set = set(json.load(open(kp, encoding="utf-8"))) if os.path.exists(kp) else set()
+    sp = os.path.join(HERE, "skip.json")
+    skip_set = set(json.load(open(sp, encoding="utf-8"))) if os.path.exists(sp) else set()
 
     todo = []
     for i, it in enumerate(strings):
         en = it["en"]
         if en in have and have[en].strip():
             continue
-        if en in keep_set:
+        if en in keep_set or en in skip_set:
             continue
         if only_failed and en not in prev_failed:
             continue
@@ -216,11 +256,22 @@ def main():
     if not total:
         return
 
-    batches = [todo[i:i + BATCH] for i in range(0, len(todo), BATCH)]
+    batches = []
+    cur, chars = [], 0
+    for it in todo:
+        if cur and (len(cur) >= BATCH or chars + len(it[1]) > MAXCHARS):
+            batches.append(cur)
+            cur, chars = [], 0
+        cur.append(it)
+        chars += len(it[1])
+    if cur:
+        batches.append(cur)
     t0 = time.time()
     results = {}
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        for out in pool.map(work, batches):
+        futs = [pool.submit(work, b) for b in batches]
+        for fut in as_completed(futs):
+            out = fut.result()
             with lock:
                 results.update(out)
                 n = len(results)
