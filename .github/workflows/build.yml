@@ -45,12 +45,19 @@ jobs:
           $oldHash = if (Test-Path build-hash.txt) { (Get-Content build-hash.txt -Raw).Trim() } else { '' }
           $hashChanged = $oldHash -ne $i18nHash
           $need = ($old -ne $ver) -or $hashChanged -or ('${{ inputs.force }}' -eq 'true')
+          # 上游版本不变时构建号自增，上游换新版本时归 1
+          $bn = if (Test-Path build-number.txt) { [int](Get-Content build-number.txt -Raw).Trim() } else { 1 }
+          if ($old -ne $ver) { $bn = 1 } else { $bn = $bn + 1 }
+          $zmver = "$ver.$bn"
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "ver=$ver" >> $env:GITHUB_OUTPUT
-          "zmver=$ver.1" >> $env:GITHUB_OUTPUT
+          "buildno=$bn" >> $env:GITHUB_OUTPUT
+          "zmver=$zmver" >> $env:GITHUB_OUTPUT
           "i18nhash=$i18nHash" >> $env:GITHUB_OUTPUT
           "need=$($need.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          Write-Host "上游=$ver 本地=$old i18n 有变动=$hashChanged 需要重建=$need"
+          "LW_ZMVER=$zmver" >> $env:GITHUB_ENV
+          "LW_BUILDNO=$bn" >> $env:GITHUB_ENV
+          Write-Host "上游=$ver 本地=$old 构建号=$bn 汉化版本=$zmver i18n 有变动=$hashChanged 需要重建=$need"
 
       - name: 下载上游源码
         if: steps.up.outputs.need == 'true'
@@ -99,7 +106,7 @@ jobs:
           Write-Host "DalamudLibPath=$libs"
           dotnet build "$env:LW_SRC\Lightwarden.csproj" -c Release `
             -p:DalamudLibPath="$libs" `
-            -p:Version="$env:LW_VER.1" `
+            -p:Version="$env:LW_ZMVER" `
             -o out
           if ($LASTEXITCODE -ne 0) { throw "编译失败" }
 
@@ -107,13 +114,19 @@ jobs:
         if: steps.up.outputs.need == 'true'
         shell: pwsh
         run: |
-          $ver = "$env:LW_VER.1"
+          $ver = "$env:LW_ZMVER"
           Remove-Item stage, src-stage -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force stage, src-stage | Out-Null
           Copy-Item out\Lightwarden.dll stage\
           Copy-Item i18n\Language.zh-CN.json stage\
           $man = Get-Content out\Lightwarden.json -Raw | ConvertFrom-Json
           $man.AssemblyVersion = $ver
+          $man.TestingAssemblyVersion = $ver
+          $man.Name = "Lightwarden-zh"
+          $man.Author = "shijie101 (汉化) / hbyunjoe (原作者)"
+          $man.Punchline = "光影、景深、反射与过场对焦 —— Lightwarden 简体中文汉化版"
+          $man.Description = "打光、景深、体积光与光影预设，界面已汉化。基于上游 v$env:LW_VER，自动跟随上游更新；需另行安装上游 ReShade 附加组件。"
+          $man.RepoUrl = "https://github.com/${{ github.repository }}"
           $man | ConvertTo-Json -Depth 8 | Set-Content stage\Lightwarden.json -Encoding utf8NoBOM
           [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path stage).Path, (Join-Path $PWD 'Lightwarden-zh.zip'))
 
@@ -134,7 +147,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $ver = "$env:LW_VER.1"
+          $ver = "$env:LW_ZMVER"
           $body = "基于上游 v$env:LW_VER 的简体中文构建。`n`n- 汉化：只改 UI 文本，不改任何功能`n- 本包不含 ReShade add-on（版权归原作者，需另行安装）`n- 附 source-zh.zip 为本次构建的完整补丁源码（AGPL-3.0 相应源码）"
           gh release view "v$ver" *> $null
           if ($LASTEXITCODE -eq 0) {
@@ -148,15 +161,15 @@ jobs:
         if: steps.up.outputs.need == 'true'
         shell: pwsh
         run: |
-          $ver = "$env:LW_VER.1"
+          $ver = "$env:LW_ZMVER"
           $repo = @(@{
             Author            = "shijie101 (汉化) / hbyunjoe (原作者)"
             Name              = "Lightwarden-zh"
             InternalName      = "Lightwarden"
             AssemblyVersion   = $ver
             TestingAssemblyVersion = $ver
-            Punchline         = "Command the light: focus, sun and shadow. (简体中文)"
-            Description       = "打光、景深、体积光与光影预设，界面已汉化。汉化版基于上游 v$env:LW_VER，自动跟随上游更新。"
+            Punchline         = "光影、景深、反射与过场对焦 —— Lightwarden 简体中文汉化版"
+            Description       = "打光、景深、体积光与光影预设，界面已汉化。基于上游 v$env:LW_VER，自动跟随上游更新；需另行安装上游 ReShade 附加组件。"
             RepoUrl           = "https://github.com/${{ github.repository }}"
             Tags              = @("camera","dof","lighting","shadows")
             CategoryTags      = @("Other")
@@ -173,9 +186,10 @@ jobs:
           $repo | ConvertTo-Json -Depth 8 -AsArray | Set-Content repo.json -Encoding utf8NoBOM
           Set-Content upstream-version.txt $env:LW_VER -NoNewline -Encoding utf8NoBOM
           Set-Content build-hash.txt '${{ steps.up.outputs.i18nhash }}' -NoNewline -Encoding utf8NoBOM
+          Set-Content build-number.txt $env:LW_BUILDNO -NoNewline -Encoding utf8NoBOM
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          $toAdd = @('repo.json', 'upstream-version.txt', 'build-hash.txt')
+          $toAdd = @('repo.json', 'upstream-version.txt', 'build-hash.txt', 'build-number.txt')
           if (Test-Path pending.txt) { $toAdd += 'pending.txt' }
           git add $toAdd
           git commit -m "build: 上游 v$env:LW_VER 的汉化版 v$ver"

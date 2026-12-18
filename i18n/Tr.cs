@@ -150,6 +150,9 @@ internal static class Tr
         }
     }
 
+    /// <summary>A format argument: translate it when it is text, leave numbers and other values alone.</summary>
+    public static object? A(object? value) => value is string text ? T(text) : value;
+
     private sealed class ByReference : IEqualityComparer<string[]>
     {
         public bool Equals(string[]? a, string[]? b) => ReferenceEquals(a, b);

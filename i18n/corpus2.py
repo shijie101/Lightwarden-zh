@@ -157,11 +157,12 @@ PCT_FMT = re.compile(r"%[-+ 0#]*[\d.]*[diouxXeEfFgGaAcs]")
 
 
 def keep(s):
-    if len(s) > 300:
+    has_ph = bool(PLACEHOLDER.search(s))
+    if len(s) > (4000 if has_ph else 300):
         return False
-    if s != s.rstrip():
+    if s != s.rstrip() and not (has_ph or re.search(r"[a-z]{3,}", s)):
         return False   # trailing blank: a fragment concatenated with a value
-    if s.endswith(("(", " but", " and", " or", ",")):
+    if s.endswith(("(", " but", " and", " or", ",")) and not (has_ph or len(s) > 20):
         return False   # dangling fragment of a multi-part sentence
     if HEXBYTES.match(s):
         return False
@@ -178,6 +179,8 @@ def keep(s):
     if PCT_FMT.search(s) and not re.search(r"[A-Za-z]{3,}", PCT_FMT.sub("", s)):
         return False   # "%.0f px", "x %.2f": a unit glued to a format spec, not prose
     if not any(c.isspace() for c in s):
+        if has_ph and re.search(r"[A-Za-z]{3,}", PLACEHOLDER.sub("", s)):
+            return True    # "Edit{0}": a tagged template rather than an identifier
         if re.fullmatch(r"[A-Za-z][A-Za-z'\-]*[.!?…]+", s):
             return True    # "Running.", "Done!"
         if re.fullmatch(r"\([a-z][a-z '/\-]*\)", s):

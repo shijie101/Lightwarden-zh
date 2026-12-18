@@ -1,7 +1,7 @@
 """Re-apply the Chinese-language patch to a fresh copy of the author's source.
 
 Idempotent: running it on an already-patched tree changes nothing.
-Steps: Tr.cs in place -> Ui.cs wrappers -> Plugin.cs hooks -> wrap.py -> interp.py
+Steps: Tr.cs in place -> Ui.cs wrappers -> Plugin.cs hooks -> wrap.py -> interp.py -> concat.py
 
   python apply_patch.py            # patch the source tree
   python apply_patch.py --check    # report only
@@ -101,7 +101,7 @@ def main():
             if not check:
                 p.write_text(new, encoding="utf-8")
 
-    for script, flag in (("wrap.py", "--apply"), ("interp.py", "--apply")):
+    for script, flag in (("wrap.py", "--apply"), ("interp.py", "--apply"), ("concat.py", "--apply")):
         r = subprocess.run([sys.executable, str(HERE / script), flag],
                            capture_output=True, text=True, encoding="utf-8")
         print(f"  {script}: {r.stdout.strip() or r.stderr.strip()[:200]}")
