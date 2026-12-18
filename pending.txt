@@ -1,4 +1,6 @@
-未翻译的界面文案（共 0 条）
+未翻译的界面文案（共 2 条）
 把要翻的条目按 "英文原文": "中文" 加到 i18n/Language.zh-CN.json，提交后 CI 会自动重新编译发布。
 不翻的条目加进 i18n/skip.json。
 
+  "Kept with this PC's settings, like HDR's paper white: loading a look doesn't change it. Only an SDR picture uses it; with Lightwarden's HDR output on it does nothing.",
+  "Your Lightwarden_Tonemap.fx is older than 1.16 (SDR screens' darks): copy the new one from the zip's game folder.",
