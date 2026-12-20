@@ -1,6 +1,22 @@
-未翻译的界面文案（共 2 条）
+未翻译的界面文案（共 18 条）
 把要翻的条目按 "英文原文": "中文" 加到 i18n/Language.zh-CN.json，提交后 CI 会自动重新编译发布。
 不翻的条目加进 i18n/skip.json。
 
+  "a look without its slice",
+  "a mesh with a look without its UVs",
+  "a mesh's look isn't in the file",
+  "a slice of the wrong size",
+  "Close small gaps in a roof (retired: does nothing)",
+  "How tall someone of average height must look, as a share of the screen's height, to keep the extra draws. Higher leaves out more and saves more. The distance is where that is with your camera's field of view.",
   "Kept with this PC's settings, like HDR's paper white: loading a look doesn't change it. Only an SDR picture uses it; with Lightwarden's HDR output on it does nothing.",
+  "Needs a newer ReShade add-on (this one doesn't know the size rule): nobody is left out for their size.",
+  "On: anyone who looks smaller than the size below gets none of these extra draws, whatever the numbers above. You always keep yours.\nCost: saves GPU and CPU time in crowds, the most when many are far away.",
+  "On: anyone without gear reflections (beyond the number, or too small on screen) isn't drawn again in still water's mirror either. Saves a millisecond or two by the water in a crowd.",
+  "The game's roof map has small gaps in some ceilings, and snow lay under them in patches. On: a gap up to about 1.4 m across with roof going on to both sides counts as roof. It works with the edge held still (above).\nCost: almost free (an estimate).",
+  "the meshes' looks don't cover the meshes",
+  "The other pages and tabs still work. Please report it on GitHub with a screenshot of this line, or with dalamud.log.",
+  "This page hit an error and stopped here: {0}: {1} ({2}).",
+  "too many looks, or looks without slices",
+  "where: see the log",
   "Your Lightwarden_Tonemap.fx is older than 1.16 (SDR screens' darks): copy the new one from the zip's game folder.",
+  "{0}%% (someone beyond about {1:0} m)",
