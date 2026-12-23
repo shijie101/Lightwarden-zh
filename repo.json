@@ -1,30 +1,30 @@
 [
   {
-    "TestingAssemblyVersion": "1.208.8.1",
-    "DownloadLinkInstall": "https://github.com/shijie101/Lightwarden-zh/releases/download/v1.208.8.1/Lightwarden-zh.zip",
-    "DalamudApiLevel": 15,
-    "LoadSync": false,
-    "CategoryTags": [
-      "Other"
-    ],
-    "Name": "Lightwarden-zh",
-    "InternalName": "Lightwarden",
-    "RepoUrl": "https://github.com/shijie101/Lightwarden-zh",
-    "ApplicableVersion": "any",
-    "AssemblyVersion": "1.208.8.1",
-    "DownloadLinkTesting": "https://github.com/shijie101/Lightwarden-zh/releases/download/v1.208.8.1/Lightwarden-zh.zip",
-    "Author": "shijie101 (汉化) / hbyunjoe (原作者)",
-    "LoadRequiredState": 0,
     "Punchline": "光影、景深、反射与过场对焦 —— Lightwarden 简体中文汉化版",
-    "Description": "打光、景深、体积光与光影预设，界面已汉化。基于上游 v1.208.8，自动跟随上游更新；需另行安装上游 ReShade 附加组件。",
+    "LoadSync": false,
+    "Description": "打光、景深、体积光与光影预设，界面已汉化。基于上游 v1.208.9，自动跟随上游更新；需另行安装上游 ReShade 附加组件。",
+    "InternalName": "Lightwarden",
+    "DalamudApiLevel": 15,
+    "TestingAssemblyVersion": "1.208.9.1",
+    "DownloadLinkTesting": "https://github.com/shijie101/Lightwarden-zh/releases/download/v1.208.9.1/Lightwarden-zh.zip",
     "Tags": [
       "camera",
       "dof",
       "lighting",
       "shadows"
     ],
-    "AcceptsFeedback": false,
-    "LastUpdate": 1797832032,
-    "DownloadLinkUpdate": "https://github.com/shijie101/Lightwarden-zh/releases/download/v1.208.8.1/Lightwarden-zh.zip"
+    "Name": "Lightwarden-zh",
+    "DownloadLinkInstall": "https://github.com/shijie101/Lightwarden-zh/releases/download/v1.208.9.1/Lightwarden-zh.zip",
+    "DownloadLinkUpdate": "https://github.com/shijie101/Lightwarden-zh/releases/download/v1.208.9.1/Lightwarden-zh.zip",
+    "RepoUrl": "https://github.com/shijie101/Lightwarden-zh",
+    "ApplicableVersion": "any",
+    "AssemblyVersion": "1.208.9.1",
+    "LoadRequiredState": 0,
+    "LastUpdate": 1798006126,
+    "Author": "shijie101 (汉化) / hbyunjoe (原作者)",
+    "CategoryTags": [
+      "Other"
+    ],
+    "AcceptsFeedback": false
   }
 ]
