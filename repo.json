@@ -1,30 +1,30 @@
 [
   {
-    "RepoUrl": "https://github.com/shijie101/Lightwarden-zh",
-    "Description": "打光、景深、体积光与光影预设，界面已汉化。基于上游 v2.2.4，自动跟随上游更新；需另行安装上游 ReShade 附加组件。",
-    "ApplicableVersion": "any",
+    "DalamudApiLevel": 15,
     "Tags": [
       "camera",
       "dof",
       "lighting",
       "shadows"
     ],
-    "AssemblyVersion": "2.2.4.1",
-    "Punchline": "光影、景深、反射与过场对焦 —— Lightwarden 简体中文汉化版",
-    "DownloadLinkUpdate": "https://github.com/shijie101/Lightwarden-zh/releases/download/v2.2.4.1/Lightwarden-zh.zip",
+    "AssemblyVersion": "2.3.0.1",
     "Name": "Lightwarden-zh",
-    "DownloadLinkTesting": "https://github.com/shijie101/Lightwarden-zh/releases/download/v2.2.4.1/Lightwarden-zh.zip",
-    "InternalName": "Lightwarden",
-    "AcceptsFeedback": false,
-    "TestingAssemblyVersion": "2.2.4.1",
-    "LastUpdate": 1798786980,
-    "DownloadLinkInstall": "https://github.com/shijie101/Lightwarden-zh/releases/download/v2.2.4.1/Lightwarden-zh.zip",
+    "LoadRequiredState": 0,
     "CategoryTags": [
       "Other"
     ],
+    "Description": "打光、景深、体积光与光影预设，界面已汉化。基于上游 v2.3.0，自动跟随上游更新；需另行安装上游 ReShade 附加组件。",
+    "LastUpdate": 1798871659,
+    "Punchline": "光影、景深、反射与过场对焦 —— Lightwarden 简体中文汉化版",
+    "DownloadLinkInstall": "https://github.com/shijie101/Lightwarden-zh/releases/download/v2.3.0.1/Lightwarden-zh.zip",
     "Author": "shijie101 (汉化) / hbyunjoe (原作者)",
     "LoadSync": false,
-    "DalamudApiLevel": 15,
-    "LoadRequiredState": 0
+    "InternalName": "Lightwarden",
+    "RepoUrl": "https://github.com/shijie101/Lightwarden-zh",
+    "DownloadLinkUpdate": "https://github.com/shijie101/Lightwarden-zh/releases/download/v2.3.0.1/Lightwarden-zh.zip",
+    "DownloadLinkTesting": "https://github.com/shijie101/Lightwarden-zh/releases/download/v2.3.0.1/Lightwarden-zh.zip",
+    "ApplicableVersion": "any",
+    "AcceptsFeedback": false,
+    "TestingAssemblyVersion": "2.3.0.1"
   }
 ]
